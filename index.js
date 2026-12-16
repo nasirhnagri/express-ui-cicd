@@ -16,3 +16,10 @@ if (require.main === module) {
 }
 
 module.exports = app;
+
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    healthy: true,
+    timestamp: new Date().toISOString()
+  });
+});
