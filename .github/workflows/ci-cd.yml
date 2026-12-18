@@ -28,13 +28,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-        
   unit-test:
     needs: build-and-install
     runs-on: ubuntu-latest
+
     strategy:
       matrix:
         node-version: [24.x, 26.x]
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,3 +50,26 @@ jobs:
 
       - name: Run unit tests
         run: npm test
+
+  deploy-production:
+    needs: unit-test
+    if: github.ref == 'refs/heads/production' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/app
+            if [ ! -d ".git" ]; then
+              git clone https://github.com/${{ github.repository }}.git .
+            fi
+            git fetch origin production
+            git checkout production
+            git reset --hard origin/production
+            npm install --omit=dev
+            pm2 restart express-app || pm2 start index.js --name express-app
